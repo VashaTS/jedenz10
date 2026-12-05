@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/game_settings.dart';
 import '../services/theme_service.dart';
+import 'voice_settings_section.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -35,12 +36,14 @@ class SettingsScreen extends StatelessWidget {
 
           // seconds picker – enabled only if timer ON
           ListTile(
-            enabled: gs.useTimer,
+            enabled: gs.useTimer || gs.voiceMode,
             title: const Text('Czas na pytanie (sekundy)'),
-            subtitle: const Text('Zostanie doliczony dodatkowy czas zależnie od długości pytania'),
+            subtitle: Text(gs.voiceMode
+                ? 'W trybie głosowym: czas na odpowiedź liczony po przeczytaniu pytania'
+                : 'Zostanie doliczony dodatkowy czas zależnie od długości pytania'),
             trailing: DropdownButton<int>(
               value: gs.timeSeconds,
-              onChanged: gs.useTimer
+              onChanged: (gs.useTimer || gs.voiceMode)
                   ? (v) {
                 if (v != null) gs.setTimeSeconds(v);
               }
@@ -122,6 +125,8 @@ class SettingsScreen extends StatelessWidget {
               secondary: const Icon(Icons.brightness_6_outlined),
             ),
           ),
+          const Divider(),
+          const VoiceSettingsSection(),
         ],
       ),
     );

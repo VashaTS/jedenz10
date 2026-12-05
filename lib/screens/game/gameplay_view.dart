@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../controllers/game_contoller.dart';
 import '../../models/game_settings.dart';
 import '../../services/app_info_service.dart';
+import '../../voice/voice_engine.dart';
+import 'voice_question_view.dart';
 
 class GameplayView extends StatelessWidget {
   // final GameController ctrl;
@@ -34,9 +36,11 @@ class GameplayView extends StatelessWidget {
 
 
     // ── AUTO-ASK for tournament round-1 ────────────────────────────────
+    final voice = gs.voiceMode && VoiceEngine.platformSupported;
     if (ctrl.tournament &&
         ctrl.tourRound == TourRound.round1 &&
-        ctrl.currentQuestion == null) {
+        ctrl.currentQuestion == null &&
+        !(voice && ctrl.voicePaused)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // use read() so we don’t trigger another rebuild
         ctrl.nextAutoQuestion();
@@ -83,6 +87,26 @@ class GameplayView extends StatelessWidget {
                 if(ctrl.tourRound==TourRound.finale) Text('${ctrl.finaleLeft}', style: TextStyle(fontWeight: FontWeight.bold),)
               ]
           ),
+          if (voice) Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(children: [
+              const Icon(Icons.mic),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(ctrl.voicePaused
+                    ? 'Tryb głosowy wstrzymany'
+                    : (ctrl.tournament && ctrl.tourRound != TourRound.round1
+                        ? 'Tryb głosowy: wybierz gracza'
+                        : 'Tryb głosowy: zaraz kolejne pytanie…')),
+              ),
+              if (ctrl.voicePaused)
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Wznów'),
+                  onPressed: ctrl.resumeVoice,
+                ),
+            ]),
+          ),
           Expanded(
             child: GridView.count(
               crossAxisCount: 2,
@@ -93,7 +117,10 @@ class GameplayView extends StatelessWidget {
                 return PlayerCard(
                   player: p,
                   onTap: () {
-                    if (p.lives > 0) ctrl.ask(p);
+                    if (p.lives > 0) {
+                      ctrl.voicePaused = false;
+                      ctrl.ask(p);
+                    }
                   },
                   bgColor: p.lives == 0
                       ? Colors.grey.shade700                         // dead → grey
@@ -104,6 +131,10 @@ class GameplayView extends StatelessWidget {
           )
         ]
       );
+    }
+    if (voice) {
+      // new key per question → fresh read/listen/judge cycle
+      return VoiceQuestionView(key: ValueKey(ctrl.questionSerial));
     }
     final q = ctrl.currentQuestion!;
     return SingleChildScrollView(

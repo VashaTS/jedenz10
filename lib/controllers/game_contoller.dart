@@ -53,6 +53,18 @@ class GameController extends ChangeNotifier {
   int _finaleLeft = 40;
   int get finaleLeft => _finaleLeft;
 
+  // ─────────────────────────────── voice mode ──────────────────────────────
+  /// Incremented for every asked question; the voice view keys on it so a
+  /// new question always restarts the read → listen → judge cycle.
+  int questionSerial = 0;
+
+  /// The host paused voice mode (back to the player grid, no auto-asking).
+  bool voicePaused = false;
+  int _voiceIdx = 0;
+
+  GameSettings get settings => _settings;
+  bool get voiceActive => _settings.voiceMode;
+
   // public accessors for UI (loading info, counts)
   bool get questionsLoaded => _questions.isReady;
   int  get availableCount   => _questions.availableCount;
@@ -157,12 +169,61 @@ class GameController extends ChangeNotifier {
     if (!_allPlayersNamed) return;
     if(_settings.soundEnabled) _audio.playStart();
     setPhase(GamePhase.playing);
+    voicePaused = false;
+    _voiceIdx = 0;
     if (tournament) {
             _tourRound     = TourRound.round1;
             _r1PlayerIdx   = 0;
             _autoAskNext();
-        }
+        } else if (voiceActive) {
+      // give the start jingle a moment, then the first player gets a question
+      Future.delayed(const Duration(milliseconds: 1200), _autoAskVoiceNext);
+    }
   }
+
+  /// Voice mode outside tournament: questions go round-robin to players who
+  /// are still in the game.
+  void _autoAskVoiceNext() {
+    if (!voiceActive || voicePaused || tournament) return;
+    if (_phase != GamePhase.playing || currentQuestion != null) return;
+    final cnt = players.length;
+    if (cnt == 0) return;
+    for (var tries = 0; tries < cnt; tries++) {
+      final candidate = players[_voiceIdx % cnt];
+      _voiceIdx = (_voiceIdx + 1) % cnt;
+      if (candidate.lives > 0) {
+        ask(candidate);
+        return;
+      }
+    }
+  }
+
+  /// Leave the current voice question and show the player grid.
+  void pauseVoice() {
+    voicePaused = true;
+    _audio.stop();
+    skipQuestion();
+  }
+
+  /// Continue voice mode from the grid.
+  void resumeVoice() {
+    voicePaused = false;
+    if (tournament) {
+      if (_tourRound == TourRound.round1) _autoAskNext();
+      notifyListeners();
+    } else {
+      _autoAskVoiceNext();
+    }
+  }
+
+  /// Plays a question's music clip and completes when it ends (max [cap]).
+  Future<void> playClipAndWait(String asset, {Duration cap = const Duration(seconds: 25)}) =>
+      _audio.playAndWait(asset, cap: cap);
+
+  /// Waits for the start jingle / correct-wrong-eliminated signals to finish
+  /// so TTS does not talk over them. Safety timeout if completion never fires.
+  Future<void> waitForAppSound({Duration cap = const Duration(seconds: 12)}) =>
+      _audio.waitUntilIdle(cap: cap);
 
   /// Bring the entire game back to the very first screen.
   void reset() {
@@ -188,6 +249,8 @@ class GameController extends ChangeNotifier {
     showAnswer      = false;
     _lastAction     = null;
     remainingSeconds = 0;
+    voicePaused     = false;
+    _voiceIdx       = 0;
     _finaleLeft = 40;
     _tourRound = TourRound.none;
 
@@ -213,6 +276,7 @@ class GameController extends ChangeNotifier {
 
   void _autoAskNext() {
     if (!tournament || _tourRound != TourRound.round1) return;
+    if (voiceActive && voicePaused) return;   // host paused voice mode
 
     // nothing left?
     if (players.where((p) => p.lives > 0).isEmpty) return;
@@ -248,14 +312,22 @@ class GameController extends ChangeNotifier {
     currentPlayer = player;
     currentQuestion = _questions.next();
     showAnswer = false;
+    questionSerial++;
+    final idx = players.indexOf(player);
+    if (idx >= 0) _voiceIdx = (idx + 1) % players.length;
 
-    if(currentQuestion!.musicAsset != null){
+    // In voice mode the voice view reads the question, plays the clip and
+    // runs its own answer countdown (which starts after the reading).
+    if (voiceActive) {
+      _countdown?.cancel();
+      remainingSeconds = 0;
+    } else if(currentQuestion!.musicAsset != null){
       if(_settings.soundEnabled){
         _audio.playClip(currentQuestion!.musicAsset!);
       }
     }
 
-    if (_settings.useTimer) {
+    if (_settings.useTimer && !voiceActive) {
       _countdown?.cancel();
       remainingSeconds =
           _settings.timeSeconds + (currentQuestion!.text.length ~/ 10);
@@ -321,6 +393,10 @@ class GameController extends ChangeNotifier {
     _checkGameOver();
     notifyListeners();
     _autoAskNext();
+    if (voiceActive && !tournament) {
+      // short pause so the correct/wrong jingle is not talked over
+      Future.delayed(const Duration(milliseconds: 1200), _autoAskVoiceNext);
+    }
   }
 
   bool _allAskedTwoTimes() =>
