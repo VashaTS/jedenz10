@@ -1,6 +1,8 @@
 // ===============================
 //  file: lib/services/audio_service.dart
 // ===============================
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 
 import '../models/game_settings.dart';
@@ -31,6 +33,33 @@ class AudioService {
   Future<void> playCorrect()      => playClip('correct.mp3');
   Future<void> playWrong()        => playClip('wrong.mp3');     // ❗ now returns Future
   Future<void> playEliminated()   => playClip('eliminated.mp3'); // ← new short jingle
+
+  /// Completes when the current app sound (start jingle, correct/wrong,
+  /// eliminated, etc.) has finished, or after [cap] if completion never
+  /// arrives. Returns immediately when nothing is playing. A short settle
+  /// delay catches a jingle that starts right after the previous one ends
+  /// (e.g. wrong → eliminated).
+  Future<void> waitUntilIdle({Duration cap = const Duration(seconds: 12)}) async {
+    final deadline = DateTime.now().add(cap);
+    while (DateTime.now().isBefore(deadline)) {
+      if (_player.state != PlayerState.playing) {
+        await Future.delayed(const Duration(milliseconds: 120));
+        if (_player.state != PlayerState.playing) return;
+      }
+      final left = deadline.difference(DateTime.now());
+      if (left <= Duration.zero) return;
+      try {
+        await _player.onPlayerStateChanged
+            .firstWhere((state) => state != PlayerState.playing)
+            .timeout(left);
+      } on TimeoutException {
+        return;
+      } catch (_) {
+        return;
+      }
+    }
+  }
+
   void dispose() => _player.dispose();
   void stop() => _player.stop();
 }

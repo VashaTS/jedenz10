@@ -3,9 +3,10 @@
 // ===============================
 //
 // Voice mode for one question: read player name + question (TTS), listen for
-// the answer (STT), judge it locally or – when unsure – with Gemini, announce
-// the verdict and hand it to GameController.answer(). The host can repeat the
-// question, override the verdict or pause at any time.
+// the answer (STT), judge it locally or – when unsure – with Gemini, show the
+// verdict on screen (no spoken verdict — the correct/wrong sound is enough)
+// and hand it to GameController.answer(). The host can repeat the question,
+// override the verdict or pause at any time.
 
 import 'dart:async';
 
@@ -31,7 +32,7 @@ class VoiceQuestionView extends StatefulWidget {
 }
 
 class _VoiceQuestionViewState extends State<VoiceQuestionView> {
-  static const _verdictSeconds = 4; // auto-advance after the verdict
+  static const _verdictSeconds = 3; // pause before the next player (no spoken verdict)
 
   final _engine = VoiceEngine.instance;
   final _gemini = GeminiJudge();
@@ -113,8 +114,9 @@ class _VoiceQuestionViewState extends State<VoiceQuestionView> {
       return;
     }
 
-    // let the previous jingle finish
-    await Future.delayed(const Duration(milliseconds: 700));
+    // Do not start TTS over the start jingle or a correct/wrong/eliminated
+    // signal. Music-question clips are played after the question is read.
+    await _ctrl.waitForAppSound();
     if (!mounted || gen != _gen) return;
 
     final q = _ctrl.currentQuestion;
@@ -287,19 +289,13 @@ class _VoiceQuestionViewState extends State<VoiceQuestionView> {
     }
   }
 
-  Future<void> _showVerdict(int gen, bool correct, {required bool ai}) async {
+  void _showVerdict(int gen, bool correct, {required bool ai}) {
     if (!mounted || gen != _gen) return;
     setState(() {
       _stage = _Stage.verdict;
       _verdict = correct;
       _aiDecided = ai;
     });
-    final q = _ctrl.currentQuestion;
-    final phrase = correct
-        ? 'Dobra odpowiedź!'
-        : (_timedOut ? 'Czas minął. ' : 'Zła odpowiedź. ') +
-            (q != null ? 'Poprawna odpowiedź: ${VoiceEngine.speakable(q.answer)}.' : '');
-    await _engine.speak(phrase);
     if (!mounted || gen != _gen || _stage != _Stage.verdict) return;
     _startAdvance(gen, _verdictSeconds);
   }

@@ -220,6 +220,11 @@ class GameController extends ChangeNotifier {
   Future<void> playClipAndWait(String asset, {Duration cap = const Duration(seconds: 25)}) =>
       _audio.playAndWait(asset, cap: cap);
 
+  /// Waits for the start jingle / correct-wrong-eliminated signals to finish
+  /// so TTS does not talk over them. Safety timeout if completion never fires.
+  Future<void> waitForAppSound({Duration cap = const Duration(seconds: 12)}) =>
+      _audio.waitUntilIdle(cap: cap);
+
   /// Bring the entire game back to the very first screen.
   void reset() {
     // stop timers & sounds
