@@ -124,7 +124,12 @@ class _VoiceQuestionViewState extends State<VoiceQuestionView> {
     if (q == null || p == null) return;
 
     setState(() => _stage = _Stage.reading);
-    await _engine.speak('${p.name}. ${VoiceEngine.speakable(q.text)}');
+    // Speak the name, then a short pause (as if a full stop), then the question.
+    await _engine.speak(VoiceEngine.speakable(p.name));
+    if (!mounted || gen != _gen) return;
+    await Future.delayed(const Duration(milliseconds: 600));
+    if (!mounted || gen != _gen) return;
+    await _engine.speak(VoiceEngine.speakable(q.text));
     if (!mounted || gen != _gen) return;
 
     if (q.musicAsset != null && _gs.soundEnabled) {
