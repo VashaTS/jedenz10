@@ -40,7 +40,25 @@
     <h2>Pytania i odpowiedzi</h2>
     <p>
         Pełna baza ponad 5 000 pytań jest dołączona do aplikacji (<code>assets/pytania_clean.csv</code>).
-        Aplikacja <strong>nie pobiera</strong> żadnych treści z Internetu podczas rozgrywki.
+        Aplikacja <strong>nie pobiera</strong> pytań z Internetu podczas rozgrywki.
+    </p>
+
+    <h2>Tryb głosowy (opcjonalny)</h2>
+    <p>
+        Tryb głosowy jest domyślnie wyłączony. Włącza go użytkownik w ustawieniach po wpisaniu
+        własnego klucza Gemini API (Google AI Studio).<br>
+        • <strong>Mikrofon</strong> – aplikacja prosi o uprawnienie do mikrofonu (RECORD_AUDIO) i używa go
+        wyłącznie podczas pytania w trybie głosowym, aby usłyszeć odpowiedź gracza. Mowa jest zamieniana
+        na tekst przez systemowe rozpoznawanie mowy Androida (zwykle usługę Google, zgodnie z jej
+        zasadami prywatności). Aplikacja <strong>nie nagrywa i nie zapisuje</strong> dźwięku.<br>
+        • <strong>Google Gemini API</strong> – większość odpowiedzi aplikacja ocenia sama, na telefonie.
+        Tylko gdy ocena jest niepewna, aplikacja wysyła do Google Gemini API <em>tekst</em> pytania,
+        poprawnej odpowiedzi i rozpoznanej odpowiedzi gracza (bez nagrania głosu, imienia gracza
+        ani identyfikatorów urządzenia), aby uzyskać ocenę „dobra/zła”. Dane te przetwarza Google
+        zgodnie z warunkami Gemini API powiązanymi z kluczem użytkownika.<br>
+        • <strong>Klucz API</strong> jest przechowywany tylko na urządzeniu, w zaszyfrowanym magazynie
+        systemu, i nie jest wysyłany nigdzie poza Google Gemini API.<br>
+        • Synteza mowy (czytanie pytań) odbywa się przez systemowy silnik TTS w telefonie.
     </p>
 
     <h2>Udostępnianie danych</h2>
@@ -55,7 +73,7 @@
     <p>Autor: Szymon Marciniak &bull; e-mail: <a href="mailto:sajmon313@gmail.com">sajmon313@gmail.com</a></p>
 
     <footer>
-        Ostatnia aktualizacja: 12&nbsp;czerwca&nbsp;2025&nbsp;r.
+        Ostatnia aktualizacja: 5&nbsp;grudnia&nbsp;2026&nbsp;r.
     </footer>
 </section>
 </body>
