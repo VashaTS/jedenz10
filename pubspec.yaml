@@ -1,7 +1,7 @@
 name: jeden_z_dziesieciu
 description: A quiz app inspired by '1 z 10'
 publish_to: 'none'
-version: 1.5.2+22
+version: 1.6.0+23
 release_name: "0727"
 
 environment:
@@ -40,7 +40,7 @@ msix_config:
   identity_name: "SzymonMarciniak.Jedenz10"
   publisher: "CN=2B5101A8-1EBF-4B6B-975B-D11F77F68088"
   publisher_display_name: "Szymon Marciniak"
-  msix_version: 1.5.22.0
+  msix_version: 1.6.23.0
   certificate_path: "c:/users/sajmo/store_cert.pfx"      # or wherever you saved it
   certificate_password: "00000"
   replace_icons: true
@@ -52,7 +52,22 @@ msix_config:
 
 flutter:
   uses-material-design: true
+  fonts:
+    # Montserrat (SIL OFL 1.1, see assets/fonts/OFL.txt) – Latin + Latin Extended
+    # subset, so Polish letters render without any runtime font download.
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Montserrat-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Montserrat-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Montserrat-ExtraBold.ttf
+          weight: 800
   assets:
+    - assets/brand/host.png
+    - assets/fonts/OFL.txt
     - assets/pytania_clean.csv
     - assets/default_icon_new.png
     - assets/correct.mp3

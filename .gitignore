@@ -46,3 +46,7 @@ app.*.map.json
 
 # locally built sideload APKs
 /release/
+design/tools_fonts/
+design/before/
+design/after/
+design/after_light/

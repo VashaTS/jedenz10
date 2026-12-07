@@ -4,7 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeService extends ChangeNotifier {
   static const _key = 'darkMode';
-  bool _dark = false;
+  // The studio look is dark-first: dark unless the user switched it off.
+  bool _dark = true;
   bool get isDark => _dark;
 
   ThemeService() {
@@ -13,7 +14,7 @@ class ThemeService extends ChangeNotifier {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    _dark = prefs.getBool(_key) ?? false;
+    _dark = prefs.getBool(_key) ?? true;
     notifyListeners();
   }
 

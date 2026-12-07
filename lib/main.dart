@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:jeden_z_dziesieciu/repositories/question_repository.dart';
 import 'package:jeden_z_dziesieciu/screens/about_screen.dart';
 import 'package:jeden_z_dziesieciu/services/app_info_service.dart';
 import 'package:jeden_z_dziesieciu/services/theme_service.dart';
+import 'package:jeden_z_dziesieciu/theme/app_theme.dart';
 import 'package:jeden_z_dziesieciu/widgets/web_view_screen.dart';
 import 'controllers/game_contoller.dart';
 import 'firebase_options.dart';
@@ -22,6 +24,11 @@ void main() async {
   // the status and navigation bars. Do not call the deprecated
   // Window.setStatusBarColor / setNavigationBarColor APIs.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Montserrat (bundled UI font) is SIL OFL 1.1 – list it on the licences page.
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('assets/fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Montserrat'], text);
+  });
   final settings = await GameSettings.load();
   // await settings.load();
   await Firebase.initializeApp(
@@ -67,54 +74,15 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = context.watch<ThemeService>().isDark;
 
-    // --- colour seeds -----------------------------------------------------
-    const seed = Colors.blue;
-    final lightScheme = ColorScheme.fromSeed(seedColor: seed);
-    final darkScheme  = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: Brightness.dark,
-    );
-
-    final iconBrightness = isDark ? Brightness.light : Brightness.dark;
-    // Keep bars transparent so the Flutter UI paints behind them. Icon
+    // Transparent system bars: the Flutter UI paints behind them. Icon
     // brightness is the supported replacement for the deprecated bar-color APIs.
-    final overlayStyle = SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarDividerColor: Colors.transparent,
-      statusBarIconBrightness: iconBrightness,
-      systemNavigationBarIconBrightness: iconBrightness,
-      systemStatusBarContrastEnforced: false,
-      systemNavigationBarContrastEnforced: false,
-    );
+    final overlayStyle = AppTheme.overlayFor(isDark);
 
     return MaterialApp(
       title: 'Jeden z Dziesięciu',
       debugShowCheckedModeBanner: false,
-      // Material 3 is now requested via the helpers:
-      theme: ThemeData.from(colorScheme: lightScheme, useMaterial3: true).copyWith(
-        appBarTheme: const AppBarTheme(systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarDividerColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          systemNavigationBarIconBrightness: Brightness.dark,
-          systemStatusBarContrastEnforced: false,
-          systemNavigationBarContrastEnforced: false,
-        )),
-      ),
-      darkTheme: ThemeData.from(colorScheme: darkScheme, useMaterial3: true).copyWith(
-        appBarTheme: const AppBarTheme(systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarDividerColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          systemNavigationBarIconBrightness: Brightness.light,
-          systemStatusBarContrastEnforced: false,
-          systemNavigationBarContrastEnforced: false,
-        )),
-      ),
-
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       builder: (context, child) {
         final media = MediaQuery.of(context);
@@ -125,7 +93,7 @@ class MyApp extends StatelessWidget {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
           child: ColoredBox(
-            color: Theme.of(context).scaffoldBackgroundColor,
+            color: Theme.of(context).extension<Studio>()!.backdrop.last,
             child: Padding(
               padding: EdgeInsets.only(bottom: bottomInset),
               child: MediaQuery(

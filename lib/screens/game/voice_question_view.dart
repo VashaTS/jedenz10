@@ -20,7 +20,9 @@ import '../../models/game_settings.dart';
 import '../../voice/answer_matcher.dart';
 import '../../voice/gemini_judge.dart';
 import '../../voice/mic_permission.dart';
+import '../../theme/app_theme.dart';
 import '../../voice/voice_engine.dart';
+import '../../widgets/studio.dart';
 
 enum _Stage { preparing, reading, listening, judging, verdict, paused, failed }
 
@@ -365,7 +367,9 @@ class _VoiceQuestionViewState extends State<VoiceQuestionView> {
     final q = ctrl.currentQuestion;
     final p = ctrl.currentPlayer;
     if (q == null || p == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context);
+    final s = context.studio;
+    final wide = MediaQuery.sizeOf(context).width >= 600;
 
     String capitalize(String s) => s.isNotEmpty ? s[0].toUpperCase() + s.substring(1) : s;
 
@@ -374,7 +378,7 @@ class _VoiceQuestionViewState extends State<VoiceQuestionView> {
         case _Stage.preparing:
           return const _StatusRow(icon: Icons.hourglass_top, text: 'Przygotowuję…');
         case _Stage.reading:
-          return const _StatusRow(icon: Icons.record_voice_over, text: 'Czytam pytanie…');
+          return const _StatusRow(icon: Icons.record_voice_over, text: 'Czytam pytanie…', pulse: true);
         case _Stage.listening:
           return _ListeningIndicator(remaining: _remaining, total: _answerSeconds);
         case _Stage.judging:
@@ -385,31 +389,36 @@ class _VoiceQuestionViewState extends State<VoiceQuestionView> {
           return const _StatusRow(icon: Icons.mic_off, text: 'Tryb głosowy niedostępny');
         case _Stage.verdict:
           final ok = _verdict == true;
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: ok ? Colors.green.withValues(alpha: 0.18) : Colors.red.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(12),
-            ),
+          final c = ok ? s.good : s.bad;
+          return StudioCard(
+            color: c.withValues(alpha: 0.14),
+            borderColor: c.withValues(alpha: 0.8),
+            shadows: [BoxShadow(color: c.withValues(alpha: s.dark ? 0.30 : 0.18), blurRadius: 26)],
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  Icon(ok ? Icons.check_circle : Icons.cancel,
-                      color: ok ? Colors.green : Colors.red, size: 32),
-                  const SizedBox(width: 8),
-                  Text(ok ? 'Dobra odpowiedź' : (_timedOut ? 'Czas minął – zła' : 'Zła odpowiedź'),
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  Icon(ok ? Icons.check_circle : Icons.cancel, color: c, size: 36),
+                  const SizedBox(width: Gap.m),
+                  Expanded(
+                    child: Text(ok ? 'Dobra odpowiedź' : (_timedOut ? 'Czas minął – zła' : 'Zła odpowiedź'),
+                        style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c)),
+                  ),
                 ]),
-                const SizedBox(height: 4),
+                const SizedBox(height: Gap.s),
                 Text(_overridden
                     ? 'Ocena zmieniona ręcznie'
-                    : (_aiDecided ? 'Oceniło AI (Gemini)' : 'Oceniła aplikacja')),
-                if (!ok) Text('Poprawna odpowiedź: ${q.answer}',
-                    style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w600)),
-                if (_advanceLeft > 0)
-                  Text('Dalej za $_advanceLeft s', style: const TextStyle(fontStyle: FontStyle.italic)),
+                    : (_aiDecided ? 'Oceniło AI (Gemini)' : 'Oceniła aplikacja'),
+                    style: t.textTheme.bodySmall),
+                if (!ok) ...[
+                  const SizedBox(height: Gap.s),
+                  Text('Poprawna odpowiedź: ${q.answer}',
+                      style: t.textTheme.titleMedium?.copyWith(color: s.good, fontWeight: FontWeight.w700)),
+                ],
+                if (_advanceLeft > 0) ...[
+                  const SizedBox(height: Gap.s),
+                  Text('Dalej za $_advanceLeft s', style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic)),
+                ],
               ],
             ),
           );
@@ -421,76 +430,102 @@ class _VoiceQuestionViewState extends State<VoiceQuestionView> {
 
     return SingleChildScrollView(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            CircleAvatar(backgroundImage: p.icon),
-            const SizedBox(width: 8),
+            PlayerAvatar(image: p.icon, radius: 26),
+            const SizedBox(width: Gap.m),
             Expanded(
-              child: Text('Odpowiada: ${p.name}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Odpowiada:', style: t.textTheme.labelSmall),
+                Text(p.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              ]),
             ),
-            Chip(
-              avatar: const Icon(Icons.mic, size: 18),
-              label: const Text('Tryb głosowy'),
-              backgroundColor: scheme.secondaryContainer,
-            ),
+            const Pill('Tryb głosowy', icon: Icons.mic),
           ]),
-          const SizedBox(height: 8),
-          if (q.category.isNotEmpty)
-            Text('Kategoria: ${q.category}', style: const TextStyle(fontStyle: FontStyle.italic)),
-          const SizedBox(height: 6),
-          Text(capitalize(q.text), style: const TextStyle(fontSize: 20)),
-          const SizedBox(height: 16),
-          stageIndicator(),
-          const SizedBox(height: 12),
-          if (_heard.isNotEmpty || _stage == _Stage.listening)
+          const SizedBox(height: Gap.l),
+          StudioCard(
+            padding: EdgeInsets.all(wide ? Gap.xl : Gap.l + 2),
+            borderColor: t.colorScheme.primary.withValues(alpha: 0.55),
+            shadows: [BoxShadow(color: s.glow, blurRadius: 30, offset: const Offset(0, 8))],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (q.category.isNotEmpty) ...[
+                  Pill(q.category, icon: Icons.category_outlined),
+                  const SizedBox(height: Gap.m),
+                ],
+                Text(capitalize(q.text),
+                    style: t.textTheme.headlineSmall?.copyWith(fontSize: wide ? 28 : 23, height: 1.35)),
+              ],
+            ),
+          ),
+          const SizedBox(height: Gap.l),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: stageIndicator(),
+          ),
+          if (_heard.isNotEmpty || _stage == _Stage.listening) ...[
+            const SizedBox(height: Gap.m),
             Text(_heard.isEmpty ? 'Słyszę: …' : 'Słyszę: „$_heard”',
-                style: const TextStyle(fontSize: 18)),
-          if (_note != null) ...[
-            const SizedBox(height: 6),
-            Text(_note!, style: TextStyle(color: scheme.error, fontSize: 13)),
+                style: t.textTheme.titleMedium?.copyWith(fontStyle: FontStyle.italic, fontWeight: FontWeight.w500)),
           ],
-          const SizedBox(height: 16),
-          Wrap(spacing: 12, runSpacing: 8, children: [
-            if (_stage == _Stage.verdict) ...[
-              ElevatedButton.icon(
-                icon: const Icon(Icons.skip_next),
-                label: const Text('Dalej'),
+          if (_note != null) ...[
+            const SizedBox(height: Gap.s),
+            Text(_note!, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.error)),
+          ],
+          const SizedBox(height: Gap.l),
+          if (_stage == _Stage.verdict)
+            Wrap(spacing: Gap.m, runSpacing: Gap.s, children: [
+              CtaButton(
+                icon: Icons.skip_next,
+                label: 'Dalej',
                 onPressed: () => _commit(),
               ),
-              ElevatedButton.icon(
+              OutlinedButton.icon(
                 icon: Icon(_verdict == true ? Icons.cancel : Icons.check_circle),
                 label: Text(_verdict == true ? 'Zmień na złą' : 'Zmień na dobrą'),
                 onPressed: _override,
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: _verdict == true ? Colors.red : Colors.green,
-                    foregroundColor: Colors.white),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _verdict == true ? s.bad : s.good,
+                  side: BorderSide(color: (_verdict == true ? s.bad : s.good).withValues(alpha: 0.8), width: 1.4),
+                  minimumSize: const Size(0, 52),
+                ),
               ),
               if (_advanceLeft > 0)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.pause),
                   label: const Text('Zatrzymaj'),
                   onPressed: _pauseVerdict,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
                 ),
-            ],
-            if (listeningOrFailed) ...[
-              ElevatedButton.icon(
-                icon: const Icon(Icons.check_circle),
-                label: const Text('Dobra'),
-                onPressed: () => _commit(true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+            ]),
+          if (listeningOrFailed)
+            Row(children: [
+              Expanded(
+                child: VerdictButton(
+                  good: true,
+                  icon: Icons.check_circle,
+                  label: 'Dobra',
+                  onPressed: () => _commit(true),
+                ),
               ),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.cancel),
-                label: const Text('Zła'),
-                onPressed: () => _commit(false),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+              const SizedBox(width: Gap.m),
+              Expanded(
+                child: VerdictButton(
+                  good: false,
+                  icon: Icons.cancel,
+                  label: 'Zła',
+                  onPressed: () => _commit(false),
+                ),
               ),
-            ],
-          ]),
-          const SizedBox(height: 12),
-          Wrap(spacing: 12, runSpacing: 8, children: [
+            ]),
+          const SizedBox(height: Gap.l),
+          Wrap(spacing: Gap.m, runSpacing: Gap.s, children: [
             OutlinedButton.icon(
               icon: const Icon(Icons.replay),
               label: Text(_stage == _Stage.paused ? 'Wznów (czytaj od nowa)' : 'Powtórz pytanie'),
@@ -519,28 +554,56 @@ class _VoiceQuestionViewState extends State<VoiceQuestionView> {
               },
             ),
           ]),
+          const SizedBox(height: Gap.m),
         ],
       ),
     );
   }
 }
 
-class _StatusRow extends StatelessWidget {
+class _StatusRow extends StatefulWidget {
   final IconData icon;
   final String text;
   final bool busy;
-  const _StatusRow({required this.icon, required this.text, this.busy = false});
+  final bool pulse;
+  const _StatusRow({required this.icon, required this.text, this.busy = false, this.pulse = false});
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        Icon(icon, size: 28),
-        const SizedBox(width: 8),
-        Text(text, style: const TextStyle(fontSize: 18)),
-        if (busy) ...[
-          const SizedBox(width: 12),
-          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-        ],
-      ]);
+  State<_StatusRow> createState() => _StatusRowState();
+}
+
+class _StatusRowState extends State<_StatusRow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.pulse) _c.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return StudioCard(
+      radius: Radii.m,
+      padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
+      child: Row(children: [
+        FadeTransition(
+          opacity: widget.pulse ? Tween(begin: 0.45, end: 1.0).animate(_c) : const AlwaysStoppedAnimation(1.0),
+          child: Icon(widget.icon, size: 28, color: t.colorScheme.primary),
+        ),
+        const SizedBox(width: Gap.m),
+        Expanded(child: Text(widget.text, style: t.textTheme.titleMedium)),
+        if (widget.busy) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)),
+      ]),
+    );
+  }
 }
 
 class _ListeningIndicator extends StatefulWidget {
@@ -566,31 +629,37 @@ class _ListeningIndicatorState extends State<_ListeningIndicator>
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final s = context.studio;
     final low = widget.remaining <= 3;
-    return Row(children: [
-      ScaleTransition(
-        scale: Tween(begin: 0.85, end: 1.15).animate(_pulse),
-        child: const CircleAvatar(
-          radius: 22,
-          backgroundColor: Colors.redAccent,
-          child: Icon(Icons.mic, color: Colors.white),
-        ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Słucham odpowiedzi…', style: TextStyle(fontSize: 18)),
-          const SizedBox(height: 4),
-          LinearProgressIndicator(
-            value: widget.total == 0 ? 0 : widget.remaining / widget.total,
-            color: low ? Colors.red : null,
+    final c = low ? s.bad : t.colorScheme.primary;
+    return StudioCard(
+      padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
+      borderColor: c.withValues(alpha: 0.7),
+      child: Row(children: [
+        AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, child) => Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: s.bad.withValues(alpha: 0.25 + 0.35 * _pulse.value), blurRadius: 10 + 14 * _pulse.value)],
+            ),
+            child: Transform.scale(scale: 0.94 + 0.12 * _pulse.value, child: child),
           ),
-        ]),
-      ),
-      const SizedBox(width: 12),
-      Text('${widget.remaining} s',
-          style: TextStyle(
-              fontSize: 24, fontWeight: FontWeight.bold, color: low ? Colors.red : null)),
-    ]);
+          child: CircleAvatar(
+            radius: 26,
+            backgroundColor: s.bad,
+            child: Icon(Icons.mic, color: s.dark ? const Color(0xFF2A0610) : Colors.white, size: 28),
+          ),
+        ),
+        const SizedBox(width: Gap.l),
+        Expanded(
+          child: Text('Słucham odpowiedzi…', style: t.textTheme.titleMedium?.copyWith(fontSize: 17)),
+        ),
+        const SizedBox(width: Gap.m),
+        CountdownRing(remaining: widget.remaining, total: widget.total, size: 64, caption: 's'),
+      ]),
+    );
   }
 }

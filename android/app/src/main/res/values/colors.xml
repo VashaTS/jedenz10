@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Studio navy: matches the first colour of the in-app backdrop gradient. -->
+    <color name="studio_bg">#FF070B24</color>
+</resources>
