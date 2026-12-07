@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:flutter/material.dart';
+import 'studio.dart';
 
 class WebViewScreen extends StatelessWidget {
   final String url;
@@ -21,8 +22,10 @@ class WebViewScreen extends StatelessWidget {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..loadRequest(Uri.parse(url));
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Polityka prywatności')),
+    return StudioScaffold(
+      title: 'Polityka prywatności',
+      padding: EdgeInsets.zero,
+      maxWidth: double.infinity,
       body: WebViewWidget(controller: controller),         // 4.x widget
     );
   }

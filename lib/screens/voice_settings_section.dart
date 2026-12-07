@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/game_settings.dart';
+import '../theme/app_theme.dart';
+import '../widgets/studio.dart';
 import '../voice/gemini_judge.dart';
 import '../voice/mic_permission.dart';
 import '../voice/voice_engine.dart';
@@ -93,75 +95,107 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
     final gs = context.watch<GameSettings>();
     final supported = VoiceEngine.platformSupported;
     final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context);
+    final s = context.studio;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 8, bottom: 4),
-          child: Text('Tryb głosowy (AI)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.mic),
-          title: const Text('Tryb głosowy'),
-          subtitle: Text(!supported
-              ? 'Dostępny tylko na Androidzie'
-              : (gs.hasAiToken
-                  ? 'Aplikacja czyta imię gracza i pytanie, słucha odpowiedzi i sama ją ocenia. '
-                      'Czas na odpowiedź: ${gs.timeSeconds} s (ustawienie „Czas na pytanie”).'
-                  : 'Najpierw wpisz i zapisz token AI poniżej.')),
-          value: gs.voiceMode && supported,
-          onChanged: (supported && gs.hasAiToken) ? _toggleVoice : null,
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _ctl,
-          obscureText: _obscure,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: InputDecoration(
-            labelText: 'Token AI (klucz Gemini API)',
-            border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              tooltip: _obscure ? 'Pokaż' : 'Ukryj',
-              icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-              onPressed: () => setState(() => _obscure = !_obscure),
-            ),
+        StudioCard(
+          padding: const EdgeInsets.symmetric(vertical: Gap.xs),
+          radius: Radii.m,
+          child: SwitchListTile(
+            secondary: const Icon(Icons.mic),
+            title: const Text('Tryb głosowy'),
+            subtitle: Text(!supported
+                ? 'Dostępny tylko na Androidzie'
+                : (gs.hasAiToken
+                    ? 'Aplikacja czyta imię gracza i pytanie, słucha odpowiedzi i sama ją ocenia. '
+                        'Czas na odpowiedź: ${gs.timeSeconds} s (ustawienie „Czas na pytanie”).'
+                    : 'Najpierw wpisz i zapisz token AI poniżej.')),
+            value: gs.voiceMode && supported,
+            onChanged: (supported && gs.hasAiToken) ? _toggleVoice : null,
           ),
         ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.icon(icon: const Icon(Icons.save), label: const Text('Zapisz'), onPressed: _busy ? null : _save),
-          OutlinedButton.icon(
-            icon: _busy
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.wifi_tethering),
-            label: const Text('Testuj token'),
-            onPressed: _busy ? null : _test,
+        const SizedBox(height: Gap.m),
+        StudioCard(
+          radius: Radii.m,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _ctl,
+                obscureText: _obscure,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: 'Token AI (klucz Gemini API)',
+                  prefixIcon: const Icon(Icons.key_outlined),
+                  suffixIcon: IconButton(
+                    tooltip: _obscure ? 'Pokaż' : 'Ukryj',
+                    icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Gap.m),
+              Wrap(spacing: Gap.s, runSpacing: Gap.s, children: [
+                FilledButton.icon(icon: const Icon(Icons.save), label: const Text('Zapisz'), onPressed: _busy ? null : _save),
+                OutlinedButton.icon(
+                  icon: _busy
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.wifi_tethering),
+                  label: const Text('Testuj token'),
+                  onPressed: _busy ? null : _test,
+                ),
+                if (gs.hasAiToken)
+                  TextButton.icon(icon: const Icon(Icons.delete_outline), label: const Text('Usuń'), onPressed: _busy ? null : _remove),
+              ]),
+              if (_status != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Gap.m),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(_statusOk ? Icons.check_circle_outline : Icons.error_outline,
+                        size: 18, color: _statusOk ? s.good : scheme.error),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(_status!,
+                          style: t.textTheme.bodyMedium?.copyWith(color: _statusOk ? s.good : scheme.error)),
+                    ),
+                  ]),
+                ),
+            ],
           ),
-          if (gs.hasAiToken)
-            TextButton.icon(icon: const Icon(Icons.delete_outline), label: const Text('Usuń'), onPressed: _busy ? null : _remove),
-        ]),
-        if (_status != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(_status!, style: TextStyle(color: _statusOk ? Colors.green : scheme.error)),
-          ),
-        const SizedBox(height: 12),
-        const Text('Jak zdobyć token (za darmo):', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        const Text(
-          '1. Otwórz Google AI Studio i zaloguj się kontem Google.\n'
-          '2. Kliknij „Create API key” (Utwórz klucz API).\n'
-          '3. Skopiuj klucz, wklej go powyżej i naciśnij „Testuj token”.\n'
-          'Klucz jest darmowy i ma dzienne limity zapytań. Większość odpowiedzi ocenia sama '
-          'aplikacja – AI jest pytane tylko, gdy nie jest pewna. Wtedy do Google trafia tylko tekst '
-          'pytania i rozpoznanej odpowiedzi. Token jest zapisany w zaszyfrowanym magazynie telefonu.',
         ),
-        TextButton.icon(
-          icon: const Icon(Icons.open_in_new),
-          label: const Text('aistudio.google.com/apikey'),
-          onPressed: () => launchUrl(_keyUrl, mode: LaunchMode.externalApplication),
+        const SizedBox(height: Gap.m),
+        StudioCard(
+          radius: Radii.m,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Icon(Icons.help_outline, size: 20, color: scheme.primary),
+                const SizedBox(width: Gap.s),
+                Expanded(child: Text('Jak zdobyć token (za darmo):', style: t.textTheme.titleSmall)),
+              ]),
+              const SizedBox(height: Gap.s),
+              Text(
+                '1. Otwórz Google AI Studio i zaloguj się kontem Google.\n'
+                '2. Kliknij „Create API key” (Utwórz klucz API).\n'
+                '3. Skopiuj klucz, wklej go powyżej i naciśnij „Testuj token”.\n'
+                'Klucz jest darmowy i ma dzienne limity zapytań. Większość odpowiedzi ocenia sama '
+                'aplikacja – AI jest pytane tylko, gdy nie jest pewna. Wtedy do Google trafia tylko tekst '
+                'pytania i rozpoznanej odpowiedzi. Token jest zapisany w zaszyfrowanym magazynie telefonu.',
+                style: t.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: Gap.xs),
+              TextButton.icon(
+                icon: const Icon(Icons.open_in_new),
+                label: const Text('aistudio.google.com/apikey'),
+                onPressed: () => launchUrl(_keyUrl, mode: LaunchMode.externalApplication),
+              ),
+            ],
+          ),
         ),
       ],
     );

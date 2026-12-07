@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 
 import '../../controllers/game_contoller.dart';
 import '../../models/player.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/studio.dart';
 
 class GameOverView extends StatelessWidget {
   final GameController ctrl;
@@ -38,38 +40,82 @@ class GameOverView extends StatelessWidget {
     }();
 
     // ───────────────── UI ─────────────────────────
+    final t = Theme.of(context);
+    final s = context.studio;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Gra zakończona!',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 20),
-        ...ctrl.players.map(
-              (p) => Row(
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(top: Gap.m, bottom: Gap.m),
             children: [
-              if (winners.contains(p))
-                const Icon(Icons.emoji_events, color: Colors.amber),
-              const SizedBox(width: 6),
-              Text(
-                ctrl.tournament
-                    ? '${p.name}: ${p.correctAnswers}/${p.answeredCount}. '
-                    'Punktów: ${p.points}'
-                    : '${p.name}: ${p.correctAnswers}/${p.answeredCount}',
-                style: TextStyle(
-                  fontWeight: winners.contains(p)
-                      ? FontWeight.bold
-                      : FontWeight.normal,
+              Center(
+                child: Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: s.cta,
+                    ),
+                    boxShadow: [BoxShadow(color: s.cta.last.withValues(alpha: 0.45), blurRadius: 36, spreadRadius: 2)],
+                  ),
+                  child: Icon(Icons.emoji_events, size: 52, color: s.ctaText),
                 ),
               ),
+              const SizedBox(height: Gap.l),
+              Text('Gra zakończona!',
+                  textAlign: TextAlign.center,
+                  style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: Gap.xl),
+              ...ctrl.players.map((p) {
+                final win = winners.contains(p);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: Gap.m),
+                  child: StudioCard(
+                    radius: Radii.m,
+                    padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
+                    borderColor: win ? s.gold : null,
+                    color: win ? Color.alphaBlend(Palette.gold.withValues(alpha: s.dark ? 0.14 : 0.10), s.card) : null,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 32,
+                          child: win ? Icon(Icons.emoji_events, color: s.gold, size: 28) : null,
+                        ),
+                        const SizedBox(width: Gap.s),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: t.textTheme.titleMedium?.copyWith(
+                                      fontWeight: win ? FontWeight.w800 : FontWeight.w600, fontSize: 18)),
+                              if (ctrl.tournament)
+                                Text('Punktów: ${p.points}', style: t.textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                        Text('${p.correctAnswers}/${p.answeredCount}',
+                            style: t.textTheme.titleLarge?.copyWith(
+                                color: win ? s.gold : t.colorScheme.onSurface, fontWeight: FontWeight.w800)),
+                      ],
+                    ),
+                  ),
+                );
+              }),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        ElevatedButton.icon(
-          icon: const Icon(Icons.refresh),
-          label: const Text('Zagraj ponownie'),
+        const SizedBox(height: Gap.s),
+        CtaButton(
+          icon: Icons.refresh,
+          label: 'Zagraj ponownie',
+          expand: true,
           onPressed: ctrl.reset,
         ),
       ],

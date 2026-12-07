@@ -6,6 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../services/highscore_service.dart';   // local storage
 import '../models/highscore_entry.dart';
+import '../theme/app_theme.dart';
+import '../widgets/studio.dart';
 
 class HighscoreScreen extends StatefulWidget {
   const HighscoreScreen({super.key});
@@ -85,13 +87,11 @@ class _HighscoreScreenState extends State<HighscoreScreen>
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Tablica wyników'),
-          backgroundColor: Colors.blue,
-          bottom: const TabBar(
-            tabs: [Tab(text: 'Lokalne'), Tab(text: 'Online')],
-          ),
+      child: StudioScaffold(
+        title: 'Tablica wyników',
+        padding: const EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, 0),
+        bottom: const TabBar(
+          tabs: [Tab(text: 'Lokalne'), Tab(text: 'Online')],
         ),
         body: Column(
           children: [
@@ -107,53 +107,118 @@ class _HighscoreScreenState extends State<HighscoreScreen>
     );
   }
 
-  // Drop-down to choose 1 – 10 lives OR “Turniej”
-  Widget _bucketSelector() => Padding(
-    padding: const EdgeInsets.all(8),
-    child: Row(
-      children: [
-        const Text('Kategoria:'),
-        const SizedBox(width: 8),
-        DropdownButton<int>(
-          value: _bucket,
-          items: [
-            const DropdownMenuItem(value: -1, child: Text('Turniej')),
-            ...List.generate(
-              10,
-                  (i) => DropdownMenuItem(
-                value: i + 1,
-                child: Text('${i + 1} szans'),
+  // Drop-down to choose 1 – 10 lives OR “Turniej”
+  Widget _bucketSelector() {
+    final t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Gap.m),
+      child: StudioCard(
+        radius: Radii.m,
+        padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.xs),
+        child: Row(
+          children: [
+            Text('Kategoria:', style: t.textTheme.titleSmall),
+            const SizedBox(width: Gap.m),
+            Expanded(
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  value: _bucket,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(Radii.m),
+                  icon: Icon(Icons.expand_more, color: t.colorScheme.primary),
+                  style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.primary, fontWeight: FontWeight.w800),
+                  items: [
+                    const DropdownMenuItem(value: -1, child: Text('Turniej')),
+                    ...List.generate(
+                      10,
+                      (i) => DropdownMenuItem(
+                        value: i + 1,
+                        child: Text('${i + 1} szans'),
+                      ),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _bucket = v);
+                    _loadAll();
+                  },
+                ),
               ),
             ),
           ],
-          onChanged: (v) {
-            if (v == null) return;
-            setState(() => _bucket = v);
-            _loadAll();
-          },
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
-  Widget _buildList(List<HighscoreEntry> data) => data.isEmpty
-      ? const Center(child: Text('Brak wyników 😔'))
-      : ListView.separated(
-    itemCount: data.length,
-    separatorBuilder: (_, __) => const Divider(height: 1),
-    itemBuilder: (_, i) {
-      final e = data[i];
-      return ListTile(
-        leading: Text('#${i + 1}'),
-        title: Text(e.name),
-        trailing: Text('${e.score} pkt'),
-        subtitle: Text(
-          '${e.date.day}.${e.date.month}.${e.date.year}',
-          style: const TextStyle(fontSize: 12),
+  Widget _buildList(List<HighscoreEntry> data) {
+    final t = Theme.of(context);
+    final s = context.studio;
+    if (data.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.emoji_events_outlined, size: 56, color: t.colorScheme.onSurfaceVariant),
+            const SizedBox(height: Gap.m),
+            Text('Brak wyników 😔', style: t.textTheme.titleMedium),
+          ],
         ),
       );
-    },
-  );
+    }
+    final medal = [
+      s.gold,
+      s.dark ? const Color(0xFFC3CCE6) : const Color(0xFF5F6B9C),
+      s.dark ? const Color(0xFFD08A4E) : const Color(0xFF9A5A22),
+    ];
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: Gap.xl),
+      itemCount: data.length,
+      separatorBuilder: (_, __) => const SizedBox(height: Gap.s),
+      itemBuilder: (_, i) {
+        final e = data[i];
+        final top = i < 3;
+        final c = top ? medal[i] : t.colorScheme.onSurfaceVariant;
+        return StudioCard(
+          radius: Radii.m,
+          padding: const EdgeInsets.symmetric(horizontal: Gap.m, vertical: Gap.m),
+          borderColor: top ? c.withValues(alpha: 0.8) : null,
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.withValues(alpha: top ? 0.2 : 0.0),
+                  border: Border.all(color: c.withValues(alpha: top ? 0.9 : 0.4), width: 1.5),
+                ),
+                child: Text('${i + 1}',
+                    style: t.textTheme.titleMedium?.copyWith(color: top ? c : t.colorScheme.onSurface, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: Gap.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(e.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 17)),
+                    Text('${e.date.day}.${e.date.month}.${e.date.year}', style: t.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              Text('${e.score} pkt',
+                  style: t.textTheme.titleMedium?.copyWith(
+                      color: top ? c : t.colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 18)),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   Widget _buildOnlineTab() {
     if (_onlineLoading)   return const Center(child: CircularProgressIndicator());
